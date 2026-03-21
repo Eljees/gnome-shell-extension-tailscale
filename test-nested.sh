@@ -2,7 +2,7 @@
 # Launch a nested GNOME Shell session for extension testing.
 # Requires: sudo dnf install mutter-devkit
 
-EXTENSION_UUID="tailscale@jaydoubleu"
+EXTENSION_UUID="tailscale-manager@jaydoubleu.github.io"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # Create isolated XDG environment so we can pre-enable the extension

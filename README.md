@@ -1,6 +1,10 @@
-# Tailscale GNOME Shell Extension
+# Tailscale Manager
 
 Manage Tailscale VPN from the GNOME quick settings panel.
+
+> **Note:** This is an unofficial community extension and is not affiliated with,
+> authorized by, or endorsed by Tailscale Inc. "Tailscale" is a registered
+> trademark of Tailscale Inc.
 
 ## Features
 
@@ -26,18 +30,34 @@ sudo tailscale set --operator=$USER
 
 ## Installation
 
+### From source
+
 Clone the repository and symlink into the GNOME Shell extensions directory:
 
 ```bash
 git clone https://github.com/JayDoubleu/gnome-shell-extension-tailscale.git
 cd gnome-shell-extension-tailscale
-ln -s "$(pwd)" ~/.local/share/gnome-shell/extensions/tailscale@jaydoubleu
+ln -s "$(pwd)" ~/.local/share/gnome-shell/extensions/tailscale-manager@jaydoubleu.github.io
 ```
 
 Then restart GNOME Shell (log out and back in on Wayland) and enable the extension:
 
 ```bash
-gnome-extensions enable tailscale@jaydoubleu
+gnome-extensions enable tailscale-manager@jaydoubleu.github.io
+```
+
+### From zip
+
+Build and install:
+
+```bash
+make install
+```
+
+Then restart GNOME Shell and enable:
+
+```bash
+gnome-extensions enable tailscale-manager@jaydoubleu.github.io
 ```
 
 ## How it works
@@ -66,6 +86,15 @@ Run the test script:
 This symlinks the extension source and launches a nested GNOME Shell session
 with the extension pre-enabled. After code changes, close the nested window
 and re-run the script.
+
+### Building a release zip
+
+```bash
+make zip
+```
+
+This creates `tailscale-manager@jaydoubleu.github.io.zip` ready for upload
+to extensions.gnome.org.
 
 ### Debugging
 

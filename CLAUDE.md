@@ -1,10 +1,10 @@
-# Tailscale GNOME Shell Extension
+# Tailscale Manager
 
 ## Overview
 
 GNOME Shell extension for managing Tailscale VPN. Targets GNOME 50.
 
-- UUID: `tailscale@jaydoubleu`
+- UUID: `tailscale-manager@jaydoubleu.github.io`
 - Uses ESM modules (GNOME 45+ style)
 - Communicates via tailscaled LocalAPI Unix socket (`/var/run/tailscale/tailscaled.sock`)
 - No CLI subprocess spawning; direct HTTP-over-Unix-socket

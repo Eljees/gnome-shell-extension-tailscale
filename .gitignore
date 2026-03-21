@@ -2,3 +2,4 @@
 *.swo
 *~
 schemas/gschemas.compiled
+*.zip
