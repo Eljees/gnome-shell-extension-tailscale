@@ -2,6 +2,7 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import St from 'gi://St';
+import Pango from 'gi://Pango';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -21,17 +22,23 @@ function sortByHost(a, b) {
 
 const TOGGLE_SETTINGS = [
     {key: 'CorpDNS', label: 'Accept DNS',
-        desc: 'Tailnet DNS (MagicDNS)'},
+        desc: 'Tailnet DNS (MagicDNS)',
+        hint: 'Resolve tailnet hostnames via MagicDNS'},
     {key: 'RouteAll', label: 'Accept Routes',
-        desc: 'Subnet routes from other nodes'},
+        desc: 'Subnet routes from other nodes',
+        hint: 'Access subnets shared by other nodes'},
     {key: 'ExitNodeAllowLANAccess', label: 'Allow LAN (exit node)',
-        desc: 'Local network access through exit node'},
+        desc: 'Local network access through exit node',
+        hint: 'Keep local network access when using exit node'},
     {key: 'ShieldsUp', label: 'Shields Up',
-        desc: 'Incoming connections blocked'},
+        desc: 'Incoming connections blocked',
+        hint: 'Block all incoming tailnet connections'},
     {key: 'RunSSH', label: 'SSH Server',
-        desc: 'Tailscale SSH server'},
+        desc: 'Tailscale SSH server',
+        hint: 'Let tailnet members SSH with Tailscale identity'},
     {key: 'RunWebClient', label: 'Web Interface',
-        desc: 'Device management web UI'},
+        desc: 'Device management web UI',
+        hint: 'Manage this node from a browser'},
 ];
 
 const TailscaleToggle = GObject.registerClass(
@@ -68,8 +75,13 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-        this._switches = TOGGLE_SETTINGS.map(({key, label, desc}) => {
+        this._switches = TOGGLE_SETTINGS.map(({key, label, desc, hint}) => {
             const item = new PopupMenu.PopupSwitchMenuItem(label, false);
+            item.label.clutter_text.set_markup(
+                `${label}\n<span size="small" alpha="50%">${hint}</span>`);
+            item.label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+            item.label.clutter_text.line_wrap = true;
+            item.label.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
             item.connect('toggled', (_item, state) => {
                 if (this._updatingPrefs) return;
                 this._client.setPref(key, state)
@@ -101,6 +113,7 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
     }
 
     _notify(body) {
+        if (this._destroyed) return;
         try {
             if (!this._notifSource) {
                 this._notifSource = new MessageTray.Source({
@@ -145,6 +158,8 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
                 this._notify('Disconnected');
             }
 
+            if (this._delayedRefreshId !== null)
+                GLib.source_remove(this._delayedRefreshId);
             this._delayedRefreshId = GLib.timeout_add_seconds(
                 GLib.PRIORITY_DEFAULT, 1, () => {
                     this._delayedRefreshId = null;

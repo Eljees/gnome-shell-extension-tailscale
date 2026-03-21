@@ -2,7 +2,7 @@
 
 ## Overview
 
-GNOME Shell extension for managing Tailscale VPN. Targets GNOME 50 (GJS 1.88).
+GNOME Shell extension for managing Tailscale VPN. Targets GNOME 50.
 
 - UUID: `tailscale@jaydoubleu`
 - Uses ESM modules (GNOME 45+ style)
@@ -27,7 +27,7 @@ GNOME Shell extension for managing Tailscale VPN. Targets GNOME 50 (GJS 1.88).
 ## Toggle Settings
 
 These prefs are exposed as switches in the QuickMenuToggle dropdown:
-- `CorpDNS` -- Accept DNS configuration from admin panel
+- `CorpDNS` -- Resolve tailnet hostnames via MagicDNS
 - `RouteAll` -- Accept routes advertised by other nodes
 - `ExitNodeAllowLANAccess` -- Allow LAN access when using exit node
 - `ShieldsUp` -- Block all incoming connections
