@@ -12,11 +12,6 @@ export class TailscaleClient {
         this._cancellable = new Gio.Cancellable();
     }
 
-    /**
-     * Send an HTTP request to the tailscaled LocalAPI Unix socket.
-     * Uses HTTP/1.0 so the server closes the connection after responding,
-     * allowing us to read until EOF without parsing Content-Length or chunks.
-     */
     async _request(method, path, body = null) {
         const client = new Gio.SocketClient();
         const addr = Gio.UnixSocketAddress.new(SOCKET_PATH);
@@ -61,7 +56,7 @@ export class TailscaleClient {
             try {
                 conn.close(null);
             } catch (_e) {
-                // already closed
+                // ignored
             }
         }
     }
@@ -73,12 +68,23 @@ export class TailscaleClient {
 
         const statusLine = raw.substring(0, raw.indexOf('\r\n'));
         const statusCode = parseInt(statusLine.split(' ')[1]);
+        if (isNaN(statusCode))
+            throw new Error(`Malformed HTTP status line: ${statusLine}`);
+
         const body = raw.substring(headerEnd + 4);
 
         if (statusCode >= 400)
             throw new Error(`Tailscale API error ${statusCode}: ${body}`);
 
-        return body.length > 0 ? JSON.parse(body) : null;
+        if (body.length === 0)
+            return null;
+
+        try {
+            return JSON.parse(body);
+        } catch (_e) {
+            throw new Error(
+                `Failed to parse tailscaled response: ${body.substring(0, 200)}`);
+        }
     }
 
     async getStatus() {

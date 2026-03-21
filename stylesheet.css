@@ -1,13 +1,3 @@
-/* Constrain exit node submenu so it does not overflow the screen */
-.tailscale-exit-nodes {
-    max-height: 350px;
-}
-
-/* Constrain country node lists within exit node submenu */
-.tailscale-country-nodes {
-    max-height: 250px;
-}
-
 /* Pin/star button inside exit node menu items */
 .tailscale-pin-button {
     padding: 0 8px;

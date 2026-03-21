@@ -15,7 +15,7 @@ GNOME Shell extension for managing Tailscale VPN. Targets GNOME 50 (GJS 1.88).
 - `tailscaleClient.js` -- Async HTTP client for the tailscaled LocalAPI socket
 - `pinnedNodes.js` -- Persisted pin state for exit nodes/countries (`~/.config/tailscale-gnome/pinned.json`)
 - `metadata.json` -- Extension metadata
-- `stylesheet.css` -- Scroll constraints and pin button styles
+- `stylesheet.css` -- Pin button styles
 
 ## LocalAPI Endpoints Used
 
@@ -41,9 +41,12 @@ Exit nodes are split into three sections in the submenu:
 2. **Your Nodes** -- unpinned peers with the same UserID as Self (with star pin buttons)
 3. **External** -- unpinned peers with different UserID (grouped by country via `peer.Location.Country`)
 
-Country submenus have a `PopupSwitchMenuItem` "Pin Country" toggle at the top.
-Individual nodes use an `St.Button` with `starred-symbolic`/`non-starred-symbolic` icons.
-Both the exit node submenu and country submenus have `max-height` CSS for scrollability.
+Countries use drill-down navigation (no nested PopupSubMenuMenuItem, which crashes
+due to `_setOpenedSubMenu` closing the parent). Country drill-down views have a
+`PopupSwitchMenuItem` "Pin Country" toggle. Individual nodes use an `St.Button`
+with `starred-symbolic`/`non-starred-symbolic` icons.
+The exit node submenu has an inline `max-height` style (via `EXIT_NODE_MAX_HEIGHT`)
+and overrides `_needsScrollbar` to force `AUTOMATIC` scroll policy.
 
 ## Notifications
 

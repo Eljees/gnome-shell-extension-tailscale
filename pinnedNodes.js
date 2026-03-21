@@ -19,19 +19,24 @@ export class PinnedNodes {
                 this._nodes = new Set(data.nodes ?? []);
                 this._countries = new Set(data.countries ?? []);
             }
-        } catch (_e) {
-            // File doesn't exist yet
+        } catch (e) {
+            if (!e.matches?.(GLib.FileError, GLib.FileError.NOENT))
+                console.error('[Tailscale] Failed to load pinned nodes:', e);
         }
     }
 
     _save() {
-        const dir = GLib.path_get_dirname(PINNED_FILE);
-        GLib.mkdir_with_parents(dir, 0o755);
-        const data = JSON.stringify({
-            nodes: [...this._nodes],
-            countries: [...this._countries],
-        }, null, 2);
-        GLib.file_set_contents(PINNED_FILE, data);
+        try {
+            const dir = GLib.path_get_dirname(PINNED_FILE);
+            GLib.mkdir_with_parents(dir, 0o755);
+            const data = JSON.stringify({
+                nodes: [...this._nodes],
+                countries: [...this._countries],
+            }, null, 2);
+            GLib.file_set_contents(PINNED_FILE, data);
+        } catch (e) {
+            console.error('[Tailscale] Failed to save pinned nodes:', e);
+        }
     }
 
     isNodePinned(nodeId) {
@@ -58,9 +63,5 @@ export class PinnedNodes {
             this._countries.add(country);
         this._save();
         return this._countries.has(country);
-    }
-
-    hasPins() {
-        return this._nodes.size > 0 || this._countries.size > 0;
     }
 }

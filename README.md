@@ -7,7 +7,10 @@ Manage Tailscale VPN from the GNOME quick settings panel.
 - Quick toggle to connect/disconnect Tailscale
 - Panel indicator when connected (shows VPN icon)
 - Displays your Tailscale IP address
-- Exit node selection from the dropdown menu
+- Exit node selection with drill-down country navigation
+- Pin favorite exit nodes and countries for quick access
+- Toggle settings: Accept DNS, Accept Routes, Shields Up, SSH Server, and more
+- Desktop notifications for state changes
 - Direct link to the Tailscale admin console
 
 ## Prerequisites
@@ -60,14 +63,9 @@ Run the test script:
 ./test-nested.sh
 ```
 
-This symlinks the extension source and launches a nested GNOME Shell session.
-After code changes, close the nested window and re-run the script.
-
-Inside the nested session, enable the extension if it's not already:
-
-```bash
-gnome-extensions enable tailscale@jaydoubleu
-```
+This symlinks the extension source and launches a nested GNOME Shell session
+with the extension pre-enabled. After code changes, close the nested window
+and re-run the script.
 
 ### Debugging
 

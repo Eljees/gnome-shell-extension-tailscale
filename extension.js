@@ -15,6 +15,10 @@ import {PinnedNodes} from './pinnedNodes.js';
 const POLL_INTERVAL_SECONDS = 5;
 const EXIT_NODE_MAX_HEIGHT = 300;
 
+function sortByHost(a, b) {
+    return (a.HostName ?? '').localeCompare(b.HostName ?? '');
+}
+
 const TOGGLE_SETTINGS = [
     {key: 'CorpDNS', label: 'Accept DNS',
         desc: 'Tailnet DNS (MagicDNS)'},
@@ -27,7 +31,7 @@ const TOGGLE_SETTINGS = [
     {key: 'RunSSH', label: 'SSH Server',
         desc: 'Tailscale SSH server'},
     {key: 'RunWebClient', label: 'Web Interface',
-        desc: 'Local management UI on :5252'},
+        desc: 'Device management web UI'},
 ];
 
 const TailscaleToggle = GObject.registerClass(
@@ -43,22 +47,18 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
         this._client = new TailscaleClient();
         this._pinned = new PinnedNodes();
         this._pollSourceId = null;
+        this._delayedRefreshId = null;
         this._updatingPrefs = false;
-        this._lastStatus = null;
+        this._destroyed = false;
         this._notifSource = null;
 
-        // Drill-down state for exit node country navigation
         this._selectedCountry = null;
         this._exitNodeData = null;
 
         this.menu.setHeader('network-vpn-symbolic', 'Tailscale');
 
-        // Exit node submenu with forced scrolling.
-        // PopupSubMenu.open() calls _needsScrollbar() which checks the
-        // top menu's max-height. QuickToggleMenu has none set, so it
-        // always returns false and forces vscrollbar_policy=NEVER.
-        // We override _needsScrollbar on this specific instance so
-        // open() will set vscrollbar_policy=AUTOMATIC for us.
+        // Force scrollbar: QuickToggleMenu lacks max-height, so
+        // _needsScrollbar() returns false by default.
         this._exitNodeSubmenu = new PopupMenu.PopupSubMenuMenuItem(
             'Exit Node');
         this._exitNodeSubmenu.menu._needsScrollbar = () => true;
@@ -68,7 +68,6 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-        // Setting toggles
         this._switches = TOGGLE_SETTINGS.map(({key, label, desc}) => {
             const item = new PopupMenu.PopupSwitchMenuItem(label, false);
             item.connect('toggled', (_item, state) => {
@@ -146,10 +145,12 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
                 this._notify('Disconnected');
             }
 
-            GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
-                this._refresh().catch(e => console.error('[Tailscale]', e));
-                return GLib.SOURCE_REMOVE;
-            });
+            this._delayedRefreshId = GLib.timeout_add_seconds(
+                GLib.PRIORITY_DEFAULT, 1, () => {
+                    this._delayedRefreshId = null;
+                    this._refresh().catch(e => console.error('[Tailscale]', e));
+                    return GLib.SOURCE_REMOVE;
+                });
         } catch (e) {
             this._notify('Connection change failed');
             console.error('[Tailscale] Toggle failed:', e);
@@ -157,16 +158,19 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
     }
 
     async _refresh() {
+        if (this._destroyed) return;
         try {
             const [status, prefs] = await Promise.all([
                 this._client.getStatus(),
                 this._client.getPrefs(),
             ]);
-            this._lastStatus = status;
+            if (this._destroyed) return;
             this._updateUI(status, prefs);
         } catch (e) {
+            if (this._destroyed) return;
             this.subtitle = 'Unavailable';
             this.checked = false;
+            console.error('[Tailscale] Refresh failed:', e);
         }
     }
 
@@ -203,13 +207,28 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
         this._updatingPrefs = false;
     }
 
-    // ── Exit Node Menu (drill-down, no nested submenus) ─────────────
+    _nodeName(node) {
+        return node.HostName
+            || node.DNSName?.split('.')[0]
+            || node.ID;
+    }
+
+    _selectExitNode(nodeId, displayName) {
+        this._client.setExitNode(nodeId)
+            .then(() => {
+                this._notify(`Exit node: ${displayName}`);
+                return this._refresh();
+            })
+            .catch(e => {
+                this._notify('Failed to set exit node');
+                console.error('[Tailscale]', e);
+            });
+    }
 
     _updateExitNodes(status) {
         const activeId = status.ExitNodeStatus?.ID ?? null;
         const myUserId = status.Self?.UserID;
 
-        // Update submenu header label
         if (activeId && status.Peer) {
             const activePeer = Object.values(status.Peer)
                 .find(p => p.ID === activeId);
@@ -219,7 +238,6 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
             this._exitNodeSubmenu.label.text = 'Exit Node: None';
         }
 
-        // Collect and sort exit nodes
         const ownNodes = [];
         const externalByCountry = new Map();
 
@@ -236,13 +254,10 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
             }
         }
 
-        const sortByHost = (a, b) =>
-            (a.HostName ?? '').localeCompare(b.HostName ?? '');
         ownNodes.sort(sortByHost);
 
         this._exitNodeData = {activeId, ownNodes, externalByCountry};
 
-        // If drill-down country no longer exists, reset to main list
         if (this._selectedCountry &&
             !externalByCountry.has(this._selectedCountry))
             this._selectedCountry = null;
@@ -257,7 +272,6 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
         this._exitNodeSubmenu.menu.removeAll();
         const {activeId, ownNodes, externalByCountry} = this._exitNodeData;
 
-        // "None" option
         const noneItem = new PopupMenu.PopupMenuItem('None');
         noneItem.setOrnament(
             activeId === null
@@ -269,11 +283,13 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
                     this._notify('Exit node disconnected');
                     return this._refresh();
                 })
-                .catch(e => console.error('[Tailscale]', e));
+                .catch(e => {
+                    this._notify('Failed to disconnect exit node');
+                    console.error('[Tailscale]', e);
+                });
         });
         this._exitNodeSubmenu.menu.addMenuItem(noneItem);
 
-        // ── Pinned section ──
         const pinnedOwn = ownNodes
             .filter(n => this._pinned.isNodePinned(n.ID));
         const pinnedCountries = [...externalByCountry.keys()]
@@ -290,7 +306,6 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
                 this._addCountryDrillItem(country, externalByCountry);
         }
 
-        // ── Your Nodes section ──
         const unpinnedOwn = ownNodes
             .filter(n => !this._pinned.isNodePinned(n.ID));
 
@@ -302,7 +317,6 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
                 this._addPinnableNodeItem(node, activeId);
         }
 
-        // ── External countries section (flat list, drill-down on click) ──
         const unpinnedCountries = [...externalByCountry.keys()]
             .filter(c => !this._pinned.isCountryPinned(c)).sort();
 
@@ -322,10 +336,7 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
         const item = new PopupMenu.PopupMenuItem(
             `${prefix}${country} (${nodes.length})  ›`);
 
-        // Override activate so clicking drills down without closing
-        // the menu. PopupBaseMenuItem.activate emits 'activate' which
-        // the parent menu listens to and calls close(). By replacing
-        // activate we skip that entirely.
+        // Override activate to drill down without closing the menu
         item.activate = (_event) => {
             this._selectedCountry = country;
             this._showCountryNodes();
@@ -339,11 +350,8 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
         const {activeId, externalByCountry} = this._exitNodeData;
         const country = this._selectedCountry;
         const nodes = (externalByCountry.get(country) ?? []).slice();
-        const sortByHost = (a, b) =>
-            (a.HostName ?? '').localeCompare(b.HostName ?? '');
         nodes.sort(sortByHost);
 
-        // Back button (also overrides activate to stay open)
         const backItem = new PopupMenu.PopupMenuItem('\u2190 Back');
         backItem.activate = (_event) => {
             this._selectedCountry = null;
@@ -354,7 +362,6 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
         this._exitNodeSubmenu.menu.addMenuItem(
             new PopupMenu.PopupSeparatorMenuItem(country));
 
-        // Pin/unpin toggle for this country
         const isPinned = this._pinned.isCountryPinned(country);
         const pinSwitch = new PopupMenu.PopupSwitchMenuItem(
             'Pin Country', isPinned);
@@ -366,32 +373,20 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
         this._exitNodeSubmenu.menu.addMenuItem(
             new PopupMenu.PopupSeparatorMenuItem());
 
-        // Node items
         for (const node of nodes) {
-            const name = node.HostName
-                || node.DNSName?.split('.')[0]
-                || node.ID;
+            const name = this._nodeName(node);
             const item = new PopupMenu.PopupMenuItem(name);
             item.setOrnament(
                 node.ID === activeId
                     ? PopupMenu.Ornament.DOT
                     : PopupMenu.Ornament.NONE);
-            item.connect('activate', () => {
-                this._client.setExitNode(node.ID)
-                    .then(() => {
-                        this._notify(`Exit node: ${name}`);
-                        return this._refresh();
-                    })
-                    .catch(e => console.error('[Tailscale]', e));
-            });
+            item.connect('activate', () => this._selectExitNode(node.ID, name));
             this._exitNodeSubmenu.menu.addMenuItem(item);
         }
     }
 
     _addPinnableNodeItem(node, activeId) {
-        const name = node.HostName
-            || node.DNSName?.split('.')[0]
-            || node.ID;
+        const name = this._nodeName(node);
         const isPinned = this._pinned.isNodePinned(node.ID);
 
         const item = new PopupMenu.PopupMenuItem(name);
@@ -417,22 +412,18 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
                 ? PopupMenu.Ornament.DOT
                 : PopupMenu.Ornament.NONE);
 
-        item.connect('activate', () => {
-            this._client.setExitNode(node.ID)
-                .then(() => {
-                    this._notify(`Exit node: ${name}`);
-                    return this._refresh();
-                })
-                .catch(e => console.error('[Tailscale]', e));
-        });
+        item.connect('activate', () => this._selectExitNode(node.ID, name));
 
         this._exitNodeSubmenu.menu.addMenuItem(item);
     }
 
-    // ── Lifecycle ───────────────────────────────────────────────────
-
     destroy() {
+        this._destroyed = true;
         this._stopPolling();
+        if (this._delayedRefreshId !== null) {
+            GLib.source_remove(this._delayedRefreshId);
+            this._delayedRefreshId = null;
+        }
         this._client?.destroy();
         if (this._notifSource) {
             this._notifSource.destroy();
@@ -444,7 +435,7 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
 
 const TailscaleIndicator = GObject.registerClass(
 class TailscaleIndicator extends QuickSettings.SystemIndicator {
-    _init(extensionObject) {
+    _init() {
         super._init();
 
         this._indicator = this._addIndicator();
@@ -468,7 +459,7 @@ class TailscaleIndicator extends QuickSettings.SystemIndicator {
 
 export default class TailscaleExtension extends Extension {
     enable() {
-        this._indicator = new TailscaleIndicator(this);
+        this._indicator = new TailscaleIndicator();
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
     }
 
