@@ -2,7 +2,6 @@
 .tailscale-pin-button {
     padding: 0 8px;
     border-radius: 99px;
-    icon-size: 16px;
 }
 
 .tailscale-pin-button:hover {

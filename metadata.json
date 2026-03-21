@@ -3,5 +3,6 @@
     "name": "Tailscale Manager",
     "description": "Manage Tailscale VPN from the GNOME quick settings panel. Connect/disconnect, select exit nodes, toggle settings, and pin favorites.\n\nThis is an unofficial community extension and is not affiliated with, authorized by, or endorsed by Tailscale Inc.",
     "shell-version": ["50", "51"],
-    "url": "https://github.com/JayDoubleu/gnome-shell-extension-tailscale"
+    "url": "https://github.com/JayDoubleu/gnome-shell-extension-tailscale",
+    "version": 1
 }

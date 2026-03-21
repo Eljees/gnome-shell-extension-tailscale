@@ -18,9 +18,10 @@ jobs:
         env:
           TAG_NAME: ${{ github.ref_name }}
         run: |
+          make zip
           VERSION="${TAG_NAME#v}"
           ZIP_NAME="tailscale-manager-${VERSION}.zip"
-          zip "$ZIP_NAME" extension.js tailscaleClient.js pinnedNodes.js metadata.json stylesheet.css
+          mv tailscale-manager@jaydoubleu.github.io.zip "$ZIP_NAME"
           echo "zip_name=$ZIP_NAME" >> "$GITHUB_ENV"
 
       - name: Create GitHub release

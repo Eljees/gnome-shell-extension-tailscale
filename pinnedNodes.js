@@ -28,7 +28,7 @@ export class PinnedNodes {
     _save() {
         try {
             const dir = GLib.path_get_dirname(PINNED_FILE);
-            GLib.mkdir_with_parents(dir, 0o755);
+            GLib.mkdir_with_parents(dir, 0o700);
             const data = JSON.stringify({
                 nodes: [...this._nodes],
                 countries: [...this._countries],

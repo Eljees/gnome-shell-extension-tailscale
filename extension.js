@@ -149,6 +149,8 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
     }
 
     async _onToggleClicked() {
+        if (this._toggling) return;
+        this._toggling = true;
         try {
             if (this.checked) {
                 await this._client.connect();
@@ -169,6 +171,8 @@ class TailscaleToggle extends QuickSettings.QuickMenuToggle {
         } catch (e) {
             this._notify('Connection change failed');
             console.error('[Tailscale] Toggle failed:', e);
+        } finally {
+            this._toggling = false;
         }
     }
 

@@ -2,6 +2,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 const SOCKET_PATH = '/var/run/tailscale/tailscaled.sock';
+const MAX_RESPONSE_SIZE = 10 * 1024 * 1024; // 10 MB
 
 Gio._promisify(Gio.SocketClient.prototype, 'connect_async', 'connect_finish');
 Gio._promisify(Gio.OutputStream.prototype, 'write_bytes_async', 'write_bytes_finish');
@@ -13,6 +14,9 @@ export class TailscaleClient {
     }
 
     async _request(method, path, body = null) {
+        if (/[\r\n]/.test(method) || /[\r\n]/.test(path))
+            throw new Error('Invalid characters in HTTP method or path');
+
         const client = new Gio.SocketClient();
         const addr = Gio.UnixSocketAddress.new(SOCKET_PATH);
         const conn = await client.connect_async(addr, this._cancellable);
@@ -42,6 +46,8 @@ export class TailscaleClient {
                     break;
                 chunks.push(chunk.get_data());
                 totalSize += chunk.get_size();
+                if (totalSize > MAX_RESPONSE_SIZE)
+                    throw new Error('Tailscale API response too large');
             }
 
             const responseBytes = new Uint8Array(totalSize);
