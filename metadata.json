@@ -1,0 +1,7 @@
+{
+    "uuid": "tailscale@jaydoubleu",
+    "name": "Tailscale",
+    "description": "Manage Tailscale VPN from the GNOME quick settings panel",
+    "shell-version": ["50"],
+    "url": "https://github.com/JayDoubleu/gnome-shell-extension-tailscale"
+}
