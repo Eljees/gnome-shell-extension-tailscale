@@ -2,7 +2,7 @@
 
 ## Overview
 
-GNOME Shell extension for managing Tailscale VPN. Targets GNOME 50.
+GNOME Shell extension for managing Tailscale VPN. Targets GNOME 50+.
 
 - UUID: `tailscale-manager@jaydoubleu.github.io`
 - Uses ESM modules (GNOME 45+ style)

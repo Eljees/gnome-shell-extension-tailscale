@@ -26,7 +26,7 @@ Manage Tailscale VPN from the GNOME quick settings panel.
 sudo tailscale set --operator=$USER
 ```
 
-3. **GNOME Shell 50** (Fedora 44+)
+3. **GNOME Shell 50+** (Fedora 44+)
 
 ## Installation
 
